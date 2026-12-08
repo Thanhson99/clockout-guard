@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "ClockOut Guard",
+  "version": "0.1.0",
+  "description": "Reads attendance dates and punch times on Base.vn for the local ClockOut Guard app.",
+  "minimum_chrome_version": "120",
+  "permissions": ["alarms", "nativeMessaging", "storage", "scripting"],
+  "host_permissions": ["https://checkin.base.vn/*"],
+  "action": {"default_popup": "diagnostics.html"},
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{
+    "matches": ["https://checkin.base.vn/me*", "https://checkin.base.vn/login*", "https://checkin.base.vn/signin*", "https://checkin.base.vn/"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }]
+}

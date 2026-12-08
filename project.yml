@@ -1,0 +1,47 @@
+name: ClockOutGuard
+options:
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  ClockOutPackage:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+targets:
+  ClockOutGuard:
+    type: application
+    platform: macOS
+    sources:
+      - app/ClockOutGuard/Application
+      - app/ClockOutGuard/Features
+      - path: app/ClockOutGuard/Resources/StatusMark.pdf
+        buildPhase: resources
+      - path: app/ClockOutGuard/Resources/AppIcon.icns
+        buildPhase: resources
+    postBuildScripts:
+      - name: Bundle shared Base calendar parser
+        script: '"$SRCROOT/scripts/build-native-calendar.sh" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/BaseCalendar-v1.js"'
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(SRCROOT)/scripts/build-native-calendar.sh
+          - $(SRCROOT)/extension
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BaseCalendar-v1.js
+    dependencies:
+      - package: ClockOutPackage
+        product: GuardCore
+    settings:
+      base:
+        PRODUCT_NAME: ClockOutGuard
+        PRODUCT_BUNDLE_IDENTIFIER: vn.clockoutguard.app
+        INFOPLIST_FILE: app/ClockOutGuard/Resources/Info.plist
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+schemes:
+  ClockOutGuard:
+    build:
+      targets:
+        ClockOutGuard: all
+    run:
+      config: Debug

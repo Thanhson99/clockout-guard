@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm --prefix extension ci
+      - name: Swift build and tests
+        run: |
+          swift test --disable-xctest
+          swift build --product clockout-native-host
+          python3 tests/Integration/native_host.py "$(swift build --show-bin-path)/clockout-native-host"
+      - name: Xcode app
+        run: xcodebuild -project ClockOutGuard.xcodeproj -scheme ClockOutGuard -configuration Debug -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Bundled app
+        run: ./scripts/build-app.sh
+
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm --prefix extension ci
+      - run: npm --prefix extension test
+      - run: npm --prefix extension run build

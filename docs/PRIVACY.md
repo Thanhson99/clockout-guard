@@ -1,0 +1,9 @@
+# Privacy
+
+The legacy extension, retained as development tooling, runs only on the required Base origin and extracts date and punch-time summaries for the local host. It does not use account APIs, read credentials or cookies, or perform check-in or checkout. Personal attendance belongs to your own macOS account and is never included in source control, test fixtures or CI logs.
+
+The native host stores a versioned attendance snapshot at `~/Library/Application Support/ClockOut Guard/attendance-v1.json`. The directory is mode `0700` and the snapshot is mode `0600`. App preferences, unresolved day keys, reminder counters and exception events live in the app's UserDefaults domain. Exception reasons use three predefined categories, with no free-form text. The Chrome session retains a short-lived refresh timestamp to avoid repeated reloads. There is no telemetry or external upload.
+
+Use **Settings → Data → Reset local data** to clear the snapshot and app preferences after confirming. Disable the extension or close the Base tab first if you want to prevent new sync data. Login Items and notification permission are system preferences controlled separately.
+
+The native Base connection uses a dedicated, persistent WebKit profile for interactive sign-in. WebKit manages its own authentication and website data. The app does not read or export that data. Once the personal calendar loads, an isolated JavaScript world returns validated attendance fields to a separate `NativeBase/<profile>/attendance-v1.json` beneath the same app support directory. Native diagnostics contain a request ID, stage, and parser rule code. **Settings → Data → Disconnect** clears website data from this profile, preserves saved attendance, and gives a subsequent connection a separate profile and cache. **Reset local data** clears the active native cache and the displayed legacy archive. It preserves disconnected-profile backups and the original migration source.
