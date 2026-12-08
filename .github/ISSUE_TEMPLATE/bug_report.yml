@@ -1,0 +1,16 @@
+name: Bug report
+description: Report a reproducible problem with the app or extension
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: macOS, app and Chrome versions
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected behavior and actual outcome
+      description: Use synthetic times. Remove any account details or credentials.
+    validations:
+      required: true

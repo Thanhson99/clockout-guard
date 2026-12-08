@@ -1,0 +1,10 @@
+name: Feature request
+description: Suggest a change to the app or extension
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and desired outcome
+      description: Describe the workflow you want to improve.
+    validations:
+      required: true

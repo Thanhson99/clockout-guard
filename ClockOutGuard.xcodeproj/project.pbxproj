@@ -1,0 +1,416 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0DAD20BB4D74C91474ED37D8 /* BaseWebViewProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B35EEAF8F5082AB0D1FF0917 /* BaseWebViewProvider.swift */; };
+		0DB1913681F1ED48ECBC43E2 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9102E84ACFC4FFA200E835A6 /* Model.swift */; };
+		365350F1BCA2783672EC66A2 /* PopoverStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6111D8A6B7361B32641BEE71 /* PopoverStyle.swift */; };
+		5A3ACEC3AA4F3B7A6E124194 /* StatusMark.pdf in Resources */ = {isa = PBXBuildFile; fileRef = B301EB9BF2397D325C12771F /* StatusMark.pdf */; };
+		61BDD1BF32165481B9C41D07 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB801DCC6CCF46EB7091B31 /* SettingsView.swift */; };
+		71CCC17534B552A87701AEC5 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A6FEE3A1553E5AE9546DC7 /* Dashboard.swift */; };
+		78983D531C115DCCBC0813FB /* GuardCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8E76B591A56AA11CF446EE6B /* GuardCore */; };
+		8084D99C0063262296151F17 /* Entry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5F4F327F82CB0434AD8585C /* Entry.swift */; };
+		A4F8EEC57ADE76E2BCF0C9DA /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = EF1DE318FF6B59C0EC02C6AC /* AppIcon.icns */; };
+		D7AD5691248B2CDF670EC5EB /* AttendanceSyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02CF80FE3C0C76F2986ACBDF /* AttendanceSyncCoordinator.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		02CF80FE3C0C76F2986ACBDF /* AttendanceSyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttendanceSyncCoordinator.swift; sourceTree = "<group>"; };
+		2CB801DCC6CCF46EB7091B31 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		45A6FEE3A1553E5AE9546DC7 /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
+		6111D8A6B7361B32641BEE71 /* PopoverStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverStyle.swift; sourceTree = "<group>"; };
+		9102E84ACFC4FFA200E835A6 /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
+		A36EF3F7B4C3AB50E3379ED5 /* clockout-guard */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "clockout-guard"; path = .; sourceTree = SOURCE_ROOT; };
+		B301EB9BF2397D325C12771F /* StatusMark.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = StatusMark.pdf; sourceTree = "<group>"; };
+		B35EEAF8F5082AB0D1FF0917 /* BaseWebViewProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaseWebViewProvider.swift; sourceTree = "<group>"; };
+		B5F4F327F82CB0434AD8585C /* Entry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Entry.swift; sourceTree = "<group>"; };
+		EF1DE318FF6B59C0EC02C6AC /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		F2F699AFFE8A9391978FECA6 /* ClockOutGuard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClockOutGuard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5DBD14A729CF6479DDEF5DFF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				78983D531C115DCCBC0813FB /* GuardCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0E10EAA8862604E5FD31E5AE /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				EF1DE318FF6B59C0EC02C6AC /* AppIcon.icns */,
+				B301EB9BF2397D325C12771F /* StatusMark.pdf */,
+			);
+			name = Resources;
+			path = app/ClockOutGuard/Resources;
+			sourceTree = "<group>";
+		};
+		13E5C87E6AC03AD0D03A717D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F2F699AFFE8A9391978FECA6 /* ClockOutGuard.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		74FD2E92FE3EB70D1851AA22 = {
+			isa = PBXGroup;
+			children = (
+				AEF7C6A4464C5155F694833F /* Application */,
+				AD7F5102F7C67C231D6E7424 /* Features */,
+				D0411B635BB622C74F5E923D /* Packages */,
+				0E10EAA8862604E5FD31E5AE /* Resources */,
+				13E5C87E6AC03AD0D03A717D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AD7F5102F7C67C231D6E7424 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				45A6FEE3A1553E5AE9546DC7 /* Dashboard.swift */,
+				6111D8A6B7361B32641BEE71 /* PopoverStyle.swift */,
+				2CB801DCC6CCF46EB7091B31 /* SettingsView.swift */,
+			);
+			name = Features;
+			path = app/ClockOutGuard/Features;
+			sourceTree = "<group>";
+		};
+		AEF7C6A4464C5155F694833F /* Application */ = {
+			isa = PBXGroup;
+			children = (
+				02CF80FE3C0C76F2986ACBDF /* AttendanceSyncCoordinator.swift */,
+				B35EEAF8F5082AB0D1FF0917 /* BaseWebViewProvider.swift */,
+				B5F4F327F82CB0434AD8585C /* Entry.swift */,
+				9102E84ACFC4FFA200E835A6 /* Model.swift */,
+			);
+			name = Application;
+			path = app/ClockOutGuard/Application;
+			sourceTree = "<group>";
+		};
+		D0411B635BB622C74F5E923D /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				A36EF3F7B4C3AB50E3379ED5 /* clockout-guard */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		CE5D97270974220AD85D2C32 /* ClockOutGuard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 785CD8D50DA9D5D410443EAD /* Build configuration list for PBXNativeTarget "ClockOutGuard" */;
+			buildPhases = (
+				9965FCDF1A7923508D1858D0 /* Sources */,
+				F87E2A44AB1E7145719C2059 /* Resources */,
+				5DBD14A729CF6479DDEF5DFF /* Frameworks */,
+				C2ABE2B18A4F1A17C216866B /* Bundle shared Base calendar parser */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ClockOutGuard;
+			packageProductDependencies = (
+				8E76B591A56AA11CF446EE6B /* GuardCore */,
+			);
+			productName = ClockOutGuard;
+			productReference = F2F699AFFE8A9391978FECA6 /* ClockOutGuard.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C4BC557F15F95E2AFD9D32E4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					CE5D97270974220AD85D2C32 = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 48495F67CA692F0044FF6528 /* Build configuration list for PBXProject "ClockOutGuard" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 74FD2E92FE3EB70D1851AA22;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F987977888994E9BE3D5F4FA /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				CE5D97270974220AD85D2C32 /* ClockOutGuard */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F87E2A44AB1E7145719C2059 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A4F8EEC57ADE76E2BCF0C9DA /* AppIcon.icns in Resources */,
+				5A3ACEC3AA4F3B7A6E124194 /* StatusMark.pdf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		C2ABE2B18A4F1A17C216866B /* Bundle shared Base calendar parser */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/build-native-calendar.sh",
+				"$(SRCROOT)/extension",
+			);
+			name = "Bundle shared Base calendar parser";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BaseCalendar-v1.js",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/build-native-calendar.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/BaseCalendar-v1.js\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9965FCDF1A7923508D1858D0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D7AD5691248B2CDF670EC5EB /* AttendanceSyncCoordinator.swift in Sources */,
+				0DAD20BB4D74C91474ED37D8 /* BaseWebViewProvider.swift in Sources */,
+				71CCC17534B552A87701AEC5 /* Dashboard.swift in Sources */,
+				8084D99C0063262296151F17 /* Entry.swift in Sources */,
+				0DB1913681F1ED48ECBC43E2 /* Model.swift in Sources */,
+				365350F1BCA2783672EC66A2 /* PopoverStyle.swift in Sources */,
+				61BDD1BF32165481B9C41D07 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		74438C0CC35778B94BD9ED5B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		9002B4DEAF6A0A9DC9AA4F26 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = app/ClockOutGuard/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = vn.clockoutguard.app;
+				PRODUCT_NAME = ClockOutGuard;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		906AD549E2E504FBB11A16C5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = app/ClockOutGuard/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = vn.clockoutguard.app;
+				PRODUCT_NAME = ClockOutGuard;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		CB2117CD8DB2CBBA42705FDF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		48495F67CA692F0044FF6528 /* Build configuration list for PBXProject "ClockOutGuard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				74438C0CC35778B94BD9ED5B /* Debug */,
+				CB2117CD8DB2CBBA42705FDF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		785CD8D50DA9D5D410443EAD /* Build configuration list for PBXNativeTarget "ClockOutGuard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				906AD549E2E504FBB11A16C5 /* Debug */,
+				9002B4DEAF6A0A9DC9AA4F26 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F987977888994E9BE3D5F4FA /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8E76B591A56AA11CF446EE6B /* GuardCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GuardCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = C4BC557F15F95E2AFD9D32E4 /* Project object */;
+}
