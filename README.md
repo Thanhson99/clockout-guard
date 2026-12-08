@@ -4,7 +4,7 @@
 
 ClockOut Guard reads your authorized Base calendar, displays the last verified IN/OUT, and reminds you when checkout needs attention. Checkout itself is a manual action in Base.
 
-**0.1.0 (9), native-only release candidate** · **macOS 14+** · **Vietnamese and English**
+**0.1.0 (10), native-only release candidate** · **macOS 14+** · **Vietnamese and English**
 
 ## Get started
 

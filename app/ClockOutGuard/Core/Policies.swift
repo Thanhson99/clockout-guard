@@ -327,18 +327,18 @@ public enum ReminderPanelState: Equatable, Sendable {
         func text(_ vi: String, _ en: String) -> String { vietnamese ? vi : en }
         switch self {
         case .missing(.checkIn):
-            return (text("Bạn chưa chấm công VÀO", "You haven’t checked in"),
-                    text(early ? "Base.vn chưa ghi nhận giờ VÀO của ca sắp tới."
-                               : today ? "Đã đến giờ làm việc nhưng Base.vn chưa ghi nhận giờ VÀO hôm nay."
-                                       : "Base.vn chưa ghi nhận giờ VÀO của ca này.",
+            return (text("Bạn chưa chấm công vào", "You haven’t checked in"),
+                    text(early ? "Base.vn chưa ghi nhận giờ vào của ca sắp tới."
+                               : today ? "Đã đến giờ làm việc nhưng Base.vn chưa ghi nhận giờ vào hôm nay."
+                                       : "Base.vn chưa ghi nhận giờ vào của ca này.",
                          early ? "Base.vn has no check-in for your upcoming shift."
                                : today ? "Your shift has started, but Base.vn has no check-in for today."
                                        : "Base.vn has no check-in for this shift."))
         case .missing(.checkOut):
-            return (text("Bạn chưa chấm công RA", "You haven’t checked out"),
-                    text(early ? "Sắp đến giờ tan ca. Base.vn chưa ghi nhận giờ RA."
-                               : today ? "Đã đến giờ tan ca nhưng Base.vn chưa ghi nhận giờ RA hôm nay."
-                                       : "Base.vn chưa ghi nhận giờ RA của ca này.",
+            return (text("Bạn chưa chấm công ra", "You haven’t checked out"),
+                    text(early ? "Sắp đến giờ tan ca. Base.vn chưa ghi nhận giờ ra."
+                               : today ? "Đã đến giờ tan ca nhưng Base.vn chưa ghi nhận giờ ra hôm nay."
+                                       : "Base.vn chưa ghi nhận giờ ra của ca này.",
                          early ? "Your shift is ending soon. Base.vn has no checkout yet."
                                : today ? "Your shift has ended, but Base.vn has no checkout for today."
                                        : "Base.vn has no checkout for this shift."))
@@ -356,8 +356,8 @@ public enum ReminderPanelState: Equatable, Sendable {
                 text("Base.vn chưa phản hồi. Bạn có thể thử lại hoặc hoãn nhắc.",
                      "Base.vn hasn’t responded. You can try again or snooze.")
             default:
-                text("Chưa lấy được dữ liệu chấm công mới nhất. Hãy kết nối lại hoặc thử làm mới.",
-                     "The latest attendance is unavailable. Reconnect or try refreshing.")
+                text("Chưa lấy được dữ liệu mới nhất từ Base.vn. Vui lòng thử lại.",
+                     "The latest attendance from Base.vn is unavailable. Please try again.")
             }
             return (text("Chưa thể xác minh chấm công", "Attendance couldn’t be verified"), message)
         }

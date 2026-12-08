@@ -638,6 +638,11 @@ final class Model: ObservableObject {
             && activeReminder.flatMap { reminderProgress[$0.key]?.notification } != nil
     }
 
+    func reminderPanelRecord(for key: AttendanceReminderKey) -> AttendanceRecord? {
+        guard let record = snapshot.records[key.day], record.day == key.day, record.validation == .verified else { return nil }
+        return record
+    }
+
     func reminderPanelState(for plan: AttendanceReminderPlan, now: Date = Date()) -> ReminderPanelState {
         let issue: ReminderPanelIssue
         if refreshPending || nativeLoginOpen { issue = .verifying }
@@ -646,7 +651,7 @@ final class Model: ObservableObject {
         else if nativeStage == .timeout { issue = .timeout }
         else { issue = .unavailable }
         return ReminderPanelState(key: plan.key, occurrence: plan.at ?? plan.key.scheduled,
-                                  record: snapshot.records[plan.key.day], connected: connected,
+                                  record: reminderPanelRecord(for: plan.key), connected: connected,
                                   freshnessMinutes: preferences.schedule.freshnessMinutes, now: now, issue: issue)
     }
 

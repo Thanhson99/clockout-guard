@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-All milestones below are in the development branch. The source bundle identifies as 0.1.0 (9).
+All milestones below are in the development branch. The source bundle identifies as 0.1.0 (10).
 
 ### Added
 
@@ -25,6 +25,8 @@ All milestones below are in the development branch. The source bundle identifies
 - The reminder scheduler requests bounded verification and distinguishes unavailable evidence from a confirmed open punch. The optional persistent panel uses the same reminder ledger.
 
 ### Fixed
+
+- Group the shift time, attendance and latest verification in one reminder card. Separate the main Base actions from snooze and skip, and show the scheduled repeat time.
 
 - Explain missing check-in, missing checkout and verification failures separately. Preview all three with simulated data and a dedicated Close preview button.
 

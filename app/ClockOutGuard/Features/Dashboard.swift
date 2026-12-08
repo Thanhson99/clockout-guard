@@ -489,38 +489,38 @@ struct CheckoutReminderPanel: View {
         }
     }
 
+    private struct Details {
+        let state: ReminderPanelState
+        let kind: AttendanceReminderKind
+        let target: String
+        let checkIn: String
+        let checkOut: String
+        let lastVerified: String
+        let next: String?
+        let snoozeMinutes: Int
+        var atShiftBoundary = true
+        var early = false
+        var today = true
+    }
+
+    private enum ActionStyle {
+        case primary, secondary, quiet
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if preview {
-                    Text(model.t("Bản thử · Dữ liệu mô phỏng", "Preview · Simulated data"))
-                        .fontWeight(.semibold).foregroundStyle(.secondary)
-                    Picker(model.t("Tình huống", "Scenario"), selection: $selection.scenario) {
-                        Text(model.t("Chưa check-in", "Missing check-in")).tag(ReminderPreviewCase.checkIn)
-                        Text(model.t("Chưa check-out", "Missing checkout")).tag(ReminderPreviewCase.checkOut)
-                        Text(model.t("Mất kết nối", "Offline")).tag(ReminderPreviewCase.offline)
-                    }
-                    .labelsHidden().pickerStyle(.menu)
-                    let kind: AttendanceReminderKind = selection.scenario == .checkIn ? .checkIn : .checkOut
-                    contents(state: selection.scenario.state, kind: kind, time: kind == .checkIn ? "08:30" : "18:00",
-                             atShiftBoundary: true, early: false, today: true, identifier: nil, repeats: 5)
-                    Text(model.t("Các nút nghiệp vụ đã được vô hiệu hóa.", "Attendance actions are disabled."))
-                        .foregroundStyle(.secondary)
+                    previewHeader
+                    contents(previewDetails, identifier: nil)
                     ReminderPreviewCloseButton(title: model.t("Đóng bản thử", "Close preview"), dismiss: dismissPreview)
                 } else if let reminder = model.activeReminder, let id = model.persistentReminderID {
-                    let boundary = reminder.key.kind == .checkIn ? reminder.key.shiftStart : reminder.key.shiftEnd
-                    let next = model.reminderPlans[reminder.key.kind]
-                    contents(state: model.reminderPanelState(for: reminder), kind: reminder.key.kind,
-                             time: model.scheduleClock(reminder.key.scheduled), atShiftBoundary: reminder.key.scheduled == boundary,
-                             early: reminder.isEarly || Date() < boundary,
-                             today: model.preferences.schedule.calendar.isDateInToday(boundary), identifier: id,
-                             repeats: model.preferences.reminders.effectivePresentation == .persistent
-                                && next?.key == reminder.key ? max(1, model.preferences.reminders.repeatMinutes ?? 5) : nil)
+                    contents(productionDetails(for: reminder), identifier: id)
                 }
             }
             .font(.system(size: 13 * scale))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(18)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: onHeight)
         }
@@ -528,81 +528,199 @@ struct CheckoutReminderPanel: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private func contents(state: ReminderPanelState, kind: AttendanceReminderKind, time: String,
-                          atShiftBoundary: Bool, early: Bool, today: Bool, identifier: String?,
-                          repeats: Int?) -> some View {
-        let copy = state.copy(vietnamese: model.preferences.language == .vi, early: early, today: today)
-        let reconnect = state == .unavailable(.reconnect)
-        let verifying = state == .unavailable(.verifying)
-        let unavailable: Bool = if case .unavailable = state { true } else { false }
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(copy.title).font(.system(size: 19 * scale, weight: .bold)).accessibilityAddTraits(.isHeader)
-            Text("\(time) · \(subtitle(kind: kind, atShiftBoundary: atShiftBoundary))")
-                .foregroundStyle(.secondary).monospacedDigit()
-            HStack(alignment: .top, spacing: 8) {
-                if verifying { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                Text(copy.message).fixedSize(horizontal: false, vertical: true)
+    private var previewHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                previewBadge.fixedSize()
+                Spacer(minLength: 6)
+                scenarioPicker.fixedSize()
             }
+            VStack(alignment: .leading, spacing: 6) {
+                previewBadge
+                scenarioPicker
+            }
+        }
+    }
+
+    private var previewBadge: some View {
+        Text(model.t("Bản thử · Dữ liệu mô phỏng", "Preview · Simulated data"))
+            .font(.system(size: 11 * scale, weight: .medium)).foregroundStyle(.secondary)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(.primary.opacity(0.06), in: Capsule())
+    }
+
+    private var scenarioPicker: some View {
+        Picker(model.t("Tình huống", "Scenario"), selection: $selection.scenario) {
+            Text(model.t("Thiếu giờ vào", "Missing check-in")).tag(ReminderPreviewCase.checkIn)
+            Text(model.t("Thiếu giờ ra", "Missing checkout")).tag(ReminderPreviewCase.checkOut)
+            Text(model.t("Mất kết nối", "Offline")).tag(ReminderPreviewCase.offline)
+        }
+        .labelsHidden().pickerStyle(.menu).controlSize(.small)
+    }
+
+    private var noPunch: String { model.t("Chưa có", "None yet") }
+
+    private var previewDetails: Details {
+        let checkIn = selection.scenario == .checkIn
+        let offline = selection.scenario == .offline
+        return Details(state: selection.scenario.state, kind: checkIn ? .checkIn : .checkOut,
+                       target: checkIn ? "08:30" : "18:00", checkIn: offline ? "—" : checkIn ? noPunch : "08:12",
+                       checkOut: offline ? "—" : noPunch,
+                       lastVerified: offline ? "—" : checkIn ? "08:31" : "17:59",
+                       next: checkIn ? "08:35" : "18:05", snoozeMinutes: 5)
+    }
+
+    private func productionDetails(for plan: AttendanceReminderPlan) -> Details {
+        let now = Date()
+        let calendar = model.preferences.schedule.calendar
+        let key = plan.key
+        let boundary = key.kind == .checkIn ? key.shiftStart : key.shiftEnd
+        let state = model.reminderPanelState(for: plan, now: now)
+        let record = model.reminderPanelRecord(for: key)
+        func time(_ value: Date) -> String {
+            calendar.isDate(value, inSameDayAs: now) ? model.scheduleClock(value) : model.timestamp(value)
+        }
+        let checkIn: String
+        let checkOut: String
+        switch state {
+        case .missing(.checkIn):
+            checkIn = noPunch
+            checkOut = noPunch
+        case .missing(.checkOut):
+            checkIn = model.scheduleClock(record?.checkIn)
+            checkOut = noPunch
+        case .unavailable:
+            checkIn = "—"
+            checkOut = "—"
+        }
+        let nextPlan = model.reminderPlans[key.kind]
+        let next: String? = nextPlan?.at.flatMap { date in
+            nextPlan?.key == key && date > now && model.preferences.reminders.effectivePresentation == .persistent
+                ? time(date) : nil
+        }
+        return Details(state: state, kind: key.kind, target: model.scheduleClock(key.scheduled),
+                       checkIn: checkIn, checkOut: checkOut, lastVerified: record.map { time($0.verifiedAt) } ?? "—",
+                       next: next, snoozeMinutes: model.preferences.reminders.interval, atShiftBoundary: key.scheduled == boundary,
+                       early: plan.isEarly || now < boundary, today: calendar.isDate(boundary, inSameDayAs: now))
+    }
+
+    private func contents(_ details: Details, identifier: String?) -> some View {
+        let copy = details.state.copy(vietnamese: model.preferences.language == .vi,
+                                      early: details.early, today: details.today)
+        let reconnect = details.state == .unavailable(.reconnect)
+        let verifying = details.state == .unavailable(.verifying)
+        let unavailable: Bool = if case .unavailable = details.state { true } else { false }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 10) {
+                Group {
+                    if verifying { ProgressView().controlSize(.small) }
+                    else {
+                        Image(systemName: unavailable ? "exclamationmark.circle" : "clock")
+                            .font(.system(size: 16 * scale, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+                .frame(width: 30 * scale, height: 30 * scale)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(copy.title).font(.system(size: 20 * scale, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(copy.message).foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            informationCard(details)
+
             if let identifier, confirmationFor == identifier {
-                Text(model.t("Dừng nhắc cho ca này? Giờ chấm công trên Base.vn giữ nguyên.",
-                             "Stop reminders for this shift? Your attendance on Base.vn stays unchanged."))
+                Text(model.t("Bỏ qua lời nhắc cho ca này? Giờ chấm công trên Base.vn giữ nguyên.",
+                             "Skip reminders for this shift? Your attendance on Base.vn stays unchanged."))
                 ReminderActionLayout {
-                    action(model.t("Bỏ qua ca này", "Skip this shift"), prominent: true) {
+                    action(model.t("Bỏ qua ca này", "Skip this shift"), style: .primary) {
                         model.handleReminder(.dismiss, identifier: identifier)
                     }
-                    action(model.t("Đã xử lý", "Acknowledge")) { model.acknowledgeReminder(identifier) }
+                    action(model.t("Đã xử lý", "Acknowledge"), style: .secondary) {
+                        model.acknowledgeReminder(identifier)
+                    }
                     action(model.t("Quay lại", "Go back")) { confirmationFor = nil }
                 }
             } else {
                 ReminderActionLayout {
-                    action(reconnect ? model.t("Kết nối lại", "Reconnect") : model.t("Mở Base.vn", "Open Base.vn"), prominent: true) {
+                    action(reconnect ? model.t("Kết nối lại", "Reconnect") : model.t("Mở Base.vn", "Open Base.vn"),
+                           style: .primary) {
                         guard identifier != nil else { return }
                         if reconnect { model.connectNativeBase() } else { model.openBase() }
                     }
-                    action(unavailable ? model.t("Thử lại", "Try again") : model.t("Xác minh lại", "Verify again")) {
+                    action(unavailable ? model.t("Thử lại", "Try again") : model.t("Xác minh lại", "Verify again"),
+                           style: .secondary) {
                         guard identifier != nil else { return }
                         Task { await model.requestRefresh() }
                     }
-                    .disabled(verifying || !model.canRequestRefresh)
-                    action(model.t("Hoãn \(model.preferences.reminders.interval) phút",
-                                   "Snooze \(model.preferences.reminders.interval) min")) {
+                    .disabled(verifying || (identifier != nil && !model.canRequestRefresh))
+                    action(model.t("Hoãn \(details.snoozeMinutes) phút", "Snooze \(details.snoozeMinutes) min")) {
                         if let identifier { model.handleReminder(.snooze, identifier: identifier) }
                     }
-                    action(model.t("Bỏ qua ca này", "Skip this shift")) { confirmationFor = identifier }
+                    action(model.t("Bỏ qua lần này", "Skip this time")) { confirmationFor = identifier }
                 }
                 .disabled(identifier == nil)
-                if let repeats {
-                    Text(model.t("Chưa xử lý sẽ nhắc lại sau \(repeats) phút.",
-                                 "If unresolved, we’ll remind you again in \(repeats) min."))
-                        .foregroundStyle(.secondary)
+                if let next = details.next {
+                    Text(model.t("Sẽ nhắc lại lúc \(next)", "Next reminder at \(next)"))
+                        .foregroundStyle(.secondary).monospacedDigit()
                 }
             }
         }
     }
 
-    private func subtitle(kind: AttendanceReminderKind, atShiftBoundary: Bool) -> String {
-        switch (kind, atShiftBoundary) {
-        case (.checkIn, true): model.t("Giờ bắt đầu ca", "Shift start")
-        case (.checkOut, true): model.t("Giờ kết thúc ca", "Shift end")
-        case (.checkIn, false): model.t("Giờ nhắc VÀO", "Check-in reminder")
-        case (.checkOut, false): model.t("Giờ nhắc RA", "Checkout reminder")
+    private func informationCard(_ details: Details) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+            informationRow(targetLabel(details), details.target)
+            informationRow(model.t("Giờ vào", "Check-in"), details.checkIn)
+            informationRow(model.t("Giờ ra", "Checkout"), details.checkOut)
+            informationRow(model.t("Xác minh gần nhất", "Last verified"), details.lastVerified)
+        }
+        .padding(12)
+        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func informationRow(_ title: String, _ value: String) -> some View {
+        GridRow {
+            Text(title).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("\(title), \(value)")
+            Text(value).fontWeight(.medium).monospacedDigit().multilineTextAlignment(.trailing)
+                .gridColumnAlignment(.trailing)
+                .accessibilityHidden(true)
         }
     }
 
-    private func action(_ title: String, prominent: Bool = false, perform: @escaping () -> Void) -> some View {
+    private func targetLabel(_ details: Details) -> String {
+        switch (details.kind, details.atShiftBoundary) {
+        case (.checkIn, true): model.t("Giờ làm việc", "Shift start")
+        case (.checkOut, true): model.t("Giờ tan ca", "Shift end")
+        case (.checkIn, false): model.t("Giờ nhắc vào", "Check-in reminder")
+        case (.checkOut, false): model.t("Giờ nhắc ra", "Checkout reminder")
+        }
+    }
+
+    private func action(_ title: String, style: ActionStyle = .quiet, perform: @escaping () -> Void) -> some View {
         let button = Button(action: perform) {
             Text(title)
-                .font(.system(size: 13 * scale))
+                .font(.system(size: 13 * scale, weight: style == .quiet ? .regular : .medium))
                 .lineLimit(1)
                 .fixedSize()
-                .frame(maxWidth: .infinity, minHeight: 34 * scale)
+                .frame(maxWidth: .infinity, minHeight: 30 * scale)
                 .padding(.horizontal, 10)
                 .contentShape(Rectangle())
         }
         return Group {
-            if prominent { button.buttonStyle(.borderedProminent) }
-            else { button.buttonStyle(.bordered) }
+            switch style {
+            case .primary: button.buttonStyle(.borderedProminent)
+            case .secondary: button.buttonStyle(.bordered)
+            case .quiet: button.buttonStyle(.borderless)
+            }
         }
+        .buttonBorderShape(.roundedRectangle(radius: 9))
     }
 }
 
