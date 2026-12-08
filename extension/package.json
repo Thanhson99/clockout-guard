@@ -9,7 +9,7 @@
     "probe:base": "node tools/build-base-probe.mjs"
   },
   "devDependencies": {
-    "@types/chrome": "^0.3.7",
+    "@types/chrome": "^0.3.9",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",
