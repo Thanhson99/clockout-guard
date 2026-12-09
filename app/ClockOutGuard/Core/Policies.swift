@@ -327,39 +327,26 @@ public enum ReminderPanelState: Equatable, Sendable {
         func text(_ vi: String, _ en: String) -> String { vietnamese ? vi : en }
         switch self {
         case .missing(.checkIn):
-            return (text("Bạn chưa chấm công vào", "You haven’t checked in"),
-                    text(early ? "Base.vn chưa ghi nhận giờ vào của ca sắp tới."
-                               : today ? "Đã đến giờ làm việc nhưng Base.vn chưa ghi nhận giờ vào hôm nay."
-                                       : "Base.vn chưa ghi nhận giờ vào của ca này.",
-                         early ? "Base.vn has no check-in for your upcoming shift."
-                               : today ? "Your shift has started, but Base.vn has no check-in for today."
-                                       : "Base.vn has no check-in for this shift."))
+            return (text("Nhắc chấm công vào", "Check-in reminder"),
+                    text(early || !today ? "Base.vn chưa ghi nhận giờ vào cho ca này."
+                                        : "Bạn chưa chấm công vào cho hôm nay trên Base.vn.",
+                         early || !today ? "Base.vn has no check-in for this shift."
+                                        : "You haven’t checked in for today on Base.vn."))
         case .missing(.checkOut):
-            return (text("Bạn chưa chấm công ra", "You haven’t checked out"),
+            return (text("Nhắc chấm công ra", "Checkout reminder"),
                     text(early ? "Sắp đến giờ tan ca. Base.vn chưa ghi nhận giờ ra."
-                               : today ? "Đã đến giờ tan ca nhưng Base.vn chưa ghi nhận giờ ra hôm nay."
-                                       : "Base.vn chưa ghi nhận giờ ra của ca này.",
+                               : today ? "Bạn chưa chấm công ra cho hôm nay trên Base.vn."
+                                       : "Base.vn chưa ghi nhận giờ ra cho ca này.",
                          early ? "Your shift is ending soon. Base.vn has no checkout yet."
-                               : today ? "Your shift has ended, but Base.vn has no checkout for today."
+                               : today ? "You haven’t checked out for today on Base.vn."
                                        : "Base.vn has no checkout for this shift."))
         case .unavailable(.verifying):
             return (text("Đang xác minh chấm công", "Verifying attendance"),
                     text("Đang lấy dữ liệu mới nhất từ Base.vn.", "Getting the latest attendance from Base.vn."))
-        case let .unavailable(issue):
-            let message = switch issue {
-            case .reconnect:
-                text("Hãy kết nối lại Base.vn để kiểm tra giờ chấm công.", "Reconnect to Base.vn to verify your attendance.")
-            case .offline:
-                text("Không kết nối được với Base.vn. Hãy thử lại khi có mạng.",
-                     "Base.vn is unreachable. Try again when you’re back online.")
-            case .timeout:
-                text("Base.vn chưa phản hồi. Bạn có thể thử lại hoặc hoãn nhắc.",
-                     "Base.vn hasn’t responded. You can try again or snooze.")
-            default:
-                text("Chưa lấy được dữ liệu mới nhất từ Base.vn. Vui lòng thử lại.",
-                     "The latest attendance from Base.vn is unavailable. Please try again.")
-            }
-            return (text("Chưa thể xác minh chấm công", "Attendance couldn’t be verified"), message)
+        case .unavailable:
+            return (text("Không thể xác minh chấm công", "Attendance could not be verified"),
+                    text("ClockOut Guard chưa lấy được dữ liệu mới từ Base.vn. Hãy mở Base.vn hoặc xác minh lại.",
+                         "ClockOut Guard couldn’t get the latest attendance. Open Base.vn or verify again."))
         }
     }
 }
@@ -445,7 +432,7 @@ public enum AttendanceReminders {
 
     public static func plan(for key: AttendanceReminderKey, record: AttendanceRecord?, online: Bool,
                             options: ReminderOptions, schedule: Schedule, progress: AttendanceReminderProgress,
-                            now: Date) -> AttendanceReminderPlan {
+                            now: Date, notBefore: Date? = nil) -> AttendanceReminderPlan {
         let expires = key.kind == .checkIn ? key.shiftEnd
             : max(key.shiftEnd, key.scheduled).addingTimeInterval(ReminderPolicy.catchUpSeconds)
         func result(_ state: AttendanceReminderState, _ date: Date? = nil, basis: Date? = nil,
@@ -494,6 +481,21 @@ public enum AttendanceReminders {
         }
         if let quietEnd = ReminderPolicy.quietUntil(at: max(now, date), options: options, calendar: schedule.calendar) {
             date = quietEnd
+        }
+        // A session that starts between slots waits for the next slot without marking the missed one as delivered.
+        if let notBefore, date < notBefore {
+            if early, options.atEndEnabled != false {
+                base = key.scheduled
+                date = base
+                early = false
+            }
+            if date < notBefore {
+                guard !early, mode == .persistent else { return result(.unresolved) }
+                date = date.addingTimeInterval(ceil(notBefore.timeIntervalSince(date) / seconds) * seconds)
+            }
+            if let quietEnd = ReminderPolicy.quietUntil(at: max(now, date), options: options, calendar: schedule.calendar) {
+                date = quietEnd
+            }
         }
         guard date < expires else { return result(.expired) }
         if date > now { return result(progress.snoozedUntil != nil ? .snoozed : .scheduled, date, basis: base, early: early) }

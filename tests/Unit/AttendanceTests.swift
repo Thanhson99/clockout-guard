@@ -678,6 +678,30 @@ struct ReminderEngine2Tests {
 struct ReminderPanelCopyTests {
     private let schedule = Schedule()
 
+    @Test func startingBetweenSlotsWaitsForTheNextBoundary() throws {
+        let day = try #require(WorkDay(rawValue: "2030-12-09"))
+        let options = ReminderOptions()
+        let keys = AttendanceReminders.keys(for: day, schedule: schedule, options: options)
+        #expect(keys.count == 2)
+        for key in keys {
+            let opened = key.scheduled.addingTimeInterval(120)
+            func plan(at now: Date, since start: Date, record: AttendanceRecord? = nil) -> AttendanceReminderPlan {
+                AttendanceReminders.plan(for: key, record: record, online: true, options: options,
+                                         schedule: schedule, progress: .init(), now: now, notBefore: start)
+            }
+            let next = key.scheduled.addingTimeInterval(300)
+            #expect(plan(at: opened, since: opened).at == next)
+            #expect(plan(at: next, since: opened).at == next)
+            let waiting = key.scheduled.addingTimeInterval(-60)
+            #expect(plan(at: waiting, since: waiting).at == key.scheduled)
+            #expect(plan(at: key.scheduled, since: waiting).at == key.scheduled)
+
+            let row = AttendanceRecord(day: day, punches: [Punch(checkIn: key.shiftStart, checkOut:
+                                       key.kind == .checkOut ? key.shiftEnd : nil)], verifiedAt: opened)
+            #expect(plan(at: opened, since: opened, record: row).state == .providerVerified)
+        }
+    }
+
     @Test func confirmedMissingPunchUsesTheCorrectHeadlineAndShiftMessage() throws {
         let day = try #require(WorkDay(rawValue: "2030-12-09"))
         let keys = AttendanceReminders.keys(for: day, schedule: schedule, options: ReminderOptions())
@@ -690,13 +714,13 @@ struct ReminderPanelCopyTests {
         let checkOut = scenario(end, row: open, now: end.scheduled)
         #expect(checkIn == .missing(.checkIn))
         #expect(checkOut == .missing(.checkOut))
-        #expect(checkIn.copy(vietnamese: true).title == "Bạn chưa chấm công vào")
-        #expect(checkOut.copy(vietnamese: true).title == "Bạn chưa chấm công ra")
-        #expect(checkOut.copy(vietnamese: false).title == "You haven’t checked out")
-        #expect(checkIn.copy(vietnamese: true).message == "Đã đến giờ làm việc nhưng Base.vn chưa ghi nhận giờ vào hôm nay.")
-        #expect(checkOut.copy(vietnamese: true).message == "Đã đến giờ tan ca nhưng Base.vn chưa ghi nhận giờ ra hôm nay.")
+        #expect(checkIn.copy(vietnamese: true).title == "Nhắc chấm công vào")
+        #expect(checkOut.copy(vietnamese: true).title == "Nhắc chấm công ra")
+        #expect(checkOut.copy(vietnamese: false).title == "Checkout reminder")
+        #expect(checkIn.copy(vietnamese: true).message == "Bạn chưa chấm công vào cho hôm nay trên Base.vn.")
+        #expect(checkOut.copy(vietnamese: true).message == "Bạn chưa chấm công ra cho hôm nay trên Base.vn.")
         #expect(ReminderPanelState.unavailable(.unavailable).copy(vietnamese: true).message
-                == "Chưa lấy được dữ liệu mới nhất từ Base.vn. Vui lòng thử lại.")
+                == "ClockOut Guard chưa lấy được dữ liệu mới từ Base.vn. Hãy mở Base.vn hoặc xác minh lại.")
         #expect(checkOut.copy(vietnamese: true, early: true).message.hasPrefix("Sắp"))
         #expect(!checkOut.copy(vietnamese: true, today: false).message.contains("hôm nay"))
         #expect(scenario(end, row: empty, now: end.scheduled) == .unavailable(.unavailable))
@@ -716,7 +740,7 @@ struct ReminderPanelCopyTests {
         for row in [nil, stale, closed] {
             let state = scenario(key, row: row, now: key.scheduled, issue: .timeout)
             #expect(state == .unavailable(.timeout))
-            #expect(state.copy(vietnamese: true).title == "Chưa thể xác minh chấm công")
+            #expect(state.copy(vietnamese: true).title == "Không thể xác minh chấm công")
             #expect(!state.copy(vietnamese: true).message.contains("chưa ghi nhận"))
         }
     }

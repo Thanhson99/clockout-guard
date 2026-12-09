@@ -272,10 +272,10 @@ The signed 0.1.0 (7) build passed the isolated AppKit reminder and menu bar smok
 
 ### Reminder wording and upgrade
 
-Unit tests cover verified missing IN and OUT, stale and unavailable evidence, and in-progress verification. The normal panel uses short action labels and shows reconnect or retry depending on the failure. Snooze follows the saved setting. **Skip this shift** asks for confirmation and keeps manual acknowledgment separate from Base verification.
+Unit tests cover verified missing IN and OUT, stale and unavailable evidence, and in-progress verification. The normal panel uses short action labels. Snooze follows the saved setting. **Skip today** asks for shift-scoped confirmation and keeps manual acknowledgment separate from Base verification.
 
-The reminder card shows the target time, check-in, checkout and last verification. Unavailable verification displays placeholders for the punches. Only a confirmed missing punch displays **None yet**. The repeat caption uses the next scheduled time for the same shift. **Skip this time** opens the shift-scoped confirmation.
+The dashboard focuses on the current workday and marks cached evidence. Upcoming reminder times are in Settings. Launch or resume between enabled repeat slots should leave the panel hidden until the next slot. The reminder card shows the workday, scheduled reminder time and last verification, with check-in shown when verified for a missing checkout. The production panel is nonmodal and has no window close control. Opening Base hides it without acknowledging attendance.
 
-The preview disables attendance actions. Its only dismissal control is **Close preview**. Capture only the isolated preview from the signed smoke test above. The single image does not establish VoiceOver, keyboard traversal, large-text coverage on the current release, or physical display handoff. Authenticated production attendance, macOS notification delivery, and real shutdown interception remain unverified.
+The preview disables attendance actions. Its only dismissal control is **Close preview**. The signed build 11 smoke on macOS 26.3 checked a simulated 18:02 resume, panel opening at 18:05, the blocked window-close path, and dismissal on simulated verified checkout. It captured one isolated preview. Foreground keyboard traversal, VoiceOver, physical display handoff, authenticated attendance, macOS notification delivery, and real shutdown interception remain unverified.
 
 Preference migration uses the explicit current style when present. An older saved off choice stays notification-only, an older on choice stays persistent, and a missing pair uses the current persistent default. The policy suite covers decoding, saving and rescheduling with a custom snooze interval.

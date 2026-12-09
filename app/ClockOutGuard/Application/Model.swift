@@ -108,6 +108,7 @@ final class Model: ObservableObject {
     private var scheduleTimer: Task<Void, Never>?
     private var schedulingStopped = false
     private var sessionActive = true
+    private var reminderSessionStart = Date()
     private var systemStatusRevision = 0
     private var policy = TerminationPolicy()
     private var reading = false
@@ -458,7 +459,8 @@ final class Model: ObservableObject {
         sessionActive && (notificationStatus == .authorized || notificationStatus == .provisional)
     }
 
-    func setSessionActive(_ active: Bool) {
+    func setSessionActive(_ active: Bool, at now: Date = Date()) {
+        if active && !sessionActive { reminderSessionStart = now }
         sessionActive = active
         if !active {
             persistentReminderID = nil
@@ -533,7 +535,8 @@ final class Model: ObservableObject {
         let plans = keys.map {
             AttendanceReminders.plan(for: $0, record: snapshot.records[$0.day], online: connected,
                                      options: preferences.reminders, schedule: schedule,
-                                     progress: reminderProgress[$0] ?? AttendanceReminderProgress(), now: now)
+                                     progress: reminderProgress[$0] ?? AttendanceReminderProgress(), now: now,
+                                     notBefore: reminderSessionStart)
         }
         let valid = Set(plans.filter {
             ![.providerVerified, .expired, .manuallyAcknowledged, .dismissedForShift].contains($0.state)
@@ -586,7 +589,8 @@ final class Model: ObservableObject {
             }
             return AttendanceReminders.plan(for: plan.key, record: snapshot.records[plan.key.day],
                                             online: connected, options: preferences.reminders, schedule: schedule,
-                                            progress: reminderProgress[plan.key] ?? AttendanceReminderProgress(), now: now)
+                                            progress: reminderProgress[plan.key] ?? AttendanceReminderProgress(), now: now,
+                                            notBefore: reminderSessionStart)
         }.filter { $0.at != nil }.sorted { ($0.at ?? .distantFuture) < ($1.at ?? .distantFuture) }
         reminderPlans = Dictionary(AttendanceReminderKind.allCases.compactMap { kind in
             afterDelivery.first(where: { $0.key.kind == kind }).map { (kind, $0) }
@@ -631,12 +635,7 @@ final class Model: ObservableObject {
         persistentReminderID = id
     }
 
-    func reminderPanelClosed() { persistentReminderID = nil }
-
-    var hasPersistentReminder: Bool {
-        reminderMode != .notification && sessionActive
-            && activeReminder.flatMap { reminderProgress[$0.key]?.notification } != nil
-    }
+    func hideReminderPanel() { persistentReminderID = nil }
 
     func reminderPanelRecord(for key: AttendanceReminderKey) -> AttendanceRecord? {
         guard let record = snapshot.records[key.day], record.day == key.day, record.validation == .verified else { return nil }
