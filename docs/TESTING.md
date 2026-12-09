@@ -278,4 +278,6 @@ The dashboard focuses on the current workday and marks cached evidence. Upcoming
 
 The preview disables attendance actions. Its only dismissal control is **Close preview**. The signed build 11 smoke on macOS 26.3 checked a simulated 18:02 resume, panel opening at 18:05, the blocked window-close path, and dismissal on simulated verified checkout. It captured one isolated preview. Foreground keyboard traversal, VoiceOver, physical display handoff, authenticated attendance, macOS notification delivery, and real shutdown interception remain unverified.
 
+The main actions use one row at the preferred 720 pt width when all labels fit. On smaller viewports or with larger accessibility text, the layout uses two columns or one column based on the measured labels. The preview keeps **Close preview** in its own row. The visual probe also checks that hiding the panel keeps the next slot, incomplete attendance keeps the active reminder, a five-minute snooze reopens on schedule, and a confirmed skip suppresses only the current reminder without recording attendance.
+
 Preference migration uses the explicit current style when present. An older saved off choice stays notification-only, an older on choice stays persistent, and a missing pair uses the current persistent default. The policy suite covers decoding, saving and rescheduling with a custom snooze interval.

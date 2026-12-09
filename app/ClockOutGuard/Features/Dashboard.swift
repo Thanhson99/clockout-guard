@@ -415,16 +415,22 @@ struct GuardView: View {
 
 /// Arrange controls by their ideal widths before proposing column widths.
 private struct ReminderActionLayout: Layout {
+    var preferredColumns = 4
     let spacing: CGFloat = 8
 
     private func columns(width: CGFloat, sizes: [CGSize]) -> Int {
         guard sizes.count > 1, let widest = sizes.map(\.width).max() else { return 1 }
-        return width >= (widest * 2 + spacing).rounded(.up) ? 2 : 1
+        return [4, 2].first { count in
+            count <= min(preferredColumns, sizes.count)
+                && width >= (CGFloat(count) * widest + CGFloat(count - 1) * spacing).rounded(.up)
+        } ?? 1
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let width = proposal.width ?? 2 * (sizes.map(\.width).max() ?? 0) + spacing
+        let idealColumns = max(1, min(preferredColumns, sizes.count))
+        let width = proposal.width ?? CGFloat(idealColumns) * (sizes.map(\.width).max() ?? 0)
+            + CGFloat(idealColumns - 1) * spacing
         let count = columns(width: width, sizes: sizes)
         let rows = (sizes.count + count - 1) / count
         let height = sizes.map(\.height).max() ?? 0
@@ -617,7 +623,7 @@ struct CheckoutReminderPanel: View {
             if let identifier, confirmationFor == identifier {
                 Text(model.t("Bỏ qua lời nhắc này đến hết ca? Giờ chấm công trên Base.vn giữ nguyên.",
                              "Skip reminders for this shift? Your attendance on Base.vn stays unchanged."))
-                ReminderActionLayout {
+                ReminderActionLayout(preferredColumns: 2) {
                     action(model.t("Bỏ qua hôm nay", "Skip today"), style: .primary) {
                         model.handleReminder(.dismiss, identifier: identifier)
                     }
@@ -646,7 +652,6 @@ struct CheckoutReminderPanel: View {
                     action(model.t("Bỏ qua hôm nay", "Skip today")) { confirmationFor = identifier }
                 }
                 .disabled(identifier == nil)
-
             }
         }
     }
