@@ -44,6 +44,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
     private var history: NSWindow?
     private var reminderPanel: NSPanel?
     private var reminderPreviewPanel: NSPanel?
+    private let reminderPanelWidth: CGFloat = 720
     private let reminderPreviewSelection = ReminderPreviewSelection()
     private var reminderContentHeight: CGFloat = 260
     private var reminderPreviewHeight: CGFloat = 330
@@ -243,15 +244,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
             orderReminder(existing, preview: preview)
             return
         }
-        var style: NSWindow.StyleMask = [.titled, .utilityWindow, .nonactivatingPanel]
-        if !preview { style.insert(.closable) }
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
-                            styleMask: style, backing: .buffered, defer: false)
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: reminderPanelWidth, height: 340),
+                            styleMask: [.titled, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         panel.delegate = self
-        if preview { panel.standardWindowButton(.closeButton)?.isHidden = true }
+        panel.standardWindowButton(.closeButton)?.isHidden = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         if preview { reminderPreviewPanel = panel }
@@ -289,7 +288,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         let bounds = visible.insetBy(dx: 12, dy: 12)
         let chrome = panel.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 1, height: 1)).height - 1
         let contentHeight = panel === reminderPreviewPanel ? reminderPreviewHeight : reminderContentHeight
-        let size = NSSize(width: min(420, bounds.width), height: max(1, min(contentHeight, bounds.height - chrome)))
+        let size = NSSize(width: min(reminderPanelWidth, bounds.width), height: max(1, min(contentHeight, bounds.height - chrome)))
         var frame = panel.frameRect(forContentRect: NSRect(origin: .zero, size: size))
         frame.origin.x = center ? bounds.midX - frame.width / 2 : panel.frame.midX - frame.width / 2
         frame.origin.y = center ? bounds.midY - frame.height / 2 : panel.frame.maxY - frame.height
@@ -310,11 +309,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         }
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool { sender !== reminderPreviewPanel }
-
-    func windowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === reminderPanel else { return }
-        model.reminderPanelClosed()
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender !== reminderPreviewPanel && sender !== reminderPanel
     }
 
     @objc private func quitApp() {
@@ -388,20 +384,61 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         let isolated = model.preferences == settingsBefore && model.persistentReminderID == reminderBefore
             && !model.refreshPending && !model.nativeLoginOpen
 
+        model.preferences.reminders.interval = 5
         let day = WorkDay(rawValue: "2030-12-09")!
         let shift = model.preferences.schedule.window(for: day)!
-        model.setSessionActive(true)
-        model.updateDerived(now: shift.end)
+        let afterEnd = shift.end.addingTimeInterval(120)
+        model.setSessionActive(false)
+        model.setSessionActive(true, at: afterEnd)
+        model.updateDerived(now: afterEnd)
+        let quietResume = reminderPanel?.isVisible != true && model.reminderPlans[.checkOut]?.at == shift.end.addingTimeInterval(300)
+        model.updateDerived(now: shift.end.addingTimeInterval(300))
         let automaticPanel = reminderPanel?.isVisible == true && reminderPanel !== preview
-            && reminderPanel?.styleMask.contains(.closable) == true && model.activeReminder?.key.kind == .checkOut
+            && model.activeReminder?.key.kind == .checkOut
+        reminderPanel?.performClose(nil)
+        let productionStaysVisible = reminderPanel?.isVisible == true && reminderPanel?.isModalPanel == false
+            && reminderPanel?.styleMask.contains(.closable) == false
+            && (reminderPanel?.standardWindowButton(.closeButton)?.isHidden ?? true)
+        let repeatAt = shift.end.addingTimeInterval(600)
+        model.hideReminderPanel()
+        let openBaseKeepsSchedule = reminderPanel?.isVisible == false && model.reminderPlans[.checkOut]?.at == repeatAt
+        model.updateDerived(now: repeatAt)
+        let repeatReturns = reminderPanel?.isVisible == true
+        let pendingID = model.persistentReminderID
+        model.applyReminderProbeEvidence(AttendanceRecord(day: day,
+                                                          punches: [Punch(checkIn: shift.start, checkOut: nil)],
+                                                          verifiedAt: repeatAt), now: repeatAt)
+        let incompleteKeepsReminder = pendingID != nil && model.persistentReminderID == pendingID
+            && model.result.record?.completed == false
+
+        let snoozeUntil = repeatAt.addingTimeInterval(300)
+        if let id = model.persistentReminderID { model.handleReminder(.snooze, identifier: id, now: repeatAt) }
+        let snoozeKeepsSchedule = reminderPanel?.isVisible == false && model.reminderPlans[.checkOut]?.at == snoozeUntil
+        model.updateDerived(now: snoozeUntil)
+        let snoozeReturns = reminderPanel?.isVisible == true
+
+        let verifiedAt = snoozeUntil
         model.applyReminderProbeEvidence(AttendanceRecord(day: day,
                                                           punches: [Punch(checkIn: shift.start, checkOut: shift.end)],
-                                                          verifiedAt: shift.end), now: shift.end)
+                                                          verifiedAt: verifiedAt), now: verifiedAt)
         let verifiedDismisses = reminderPanel?.isVisible == false && model.result.record?.completed == true
+        let secondDay = WorkDay(rawValue: "2030-12-10")!
+        let secondEnd = model.preferences.schedule.window(for: secondDay)!.end
+        model.updateDerived(now: secondEnd)
+        let skipWasVisible = reminderPanel?.isVisible == true
+        if let id = model.persistentReminderID { model.handleReminder(.dismiss, identifier: id, now: secondEnd) }
+        model.updateDerived(now: secondEnd.addingTimeInterval(300))
+        let skipKeepsAttendanceUnverified = skipWasVisible && reminderPanel?.isVisible == false
+            && model.result.record?.completed != true && model.reminderPlans[.checkOut]?.key.day != secondDay
         let checks = ["previewHasNoCloseControl": noCloseControl, "windowCloseBlocked": windowCloseBlocked,
                       "previewReusesWindow": sameWindow, "previewClosesWithButton": closedWithButton,
                       "previewLeavesModelUnchanged": isolated, "rendered": screenshot,
-                      "productionReminderOpens": automaticPanel, "verifiedCheckoutDismisses": verifiedDismisses,
+                      "productionReminderOpens": automaticPanel, "quietResume": quietResume,
+                      "productionStaysVisible": productionStaysVisible, "verifiedCheckoutDismisses": verifiedDismisses,
+                      "openBaseKeepsSchedule": openBaseKeepsSchedule && repeatReturns,
+                      "incompleteKeepsReminder": incompleteKeepsReminder,
+                      "snoozeKeepsSchedule": snoozeKeepsSchedule && snoozeReturns,
+                      "skipKeepsAttendanceUnverified": skipKeepsAttendanceUnverified,
                       "menuBarOnly": NSApp.activationPolicy() == .accessory]
         if let report = try? JSONEncoder().encode(checks) {
             try? report.write(to: directory.appendingPathComponent("visual-ux.json"), options: .atomic)
