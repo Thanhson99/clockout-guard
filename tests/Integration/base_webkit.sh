@@ -43,6 +43,7 @@ fi
 for mode in auth-wrong auth-hang auth-script auth-blocked auth-cancel auth-popup login me out empty loading invalid auth forbidden offline http-error slow cancel process; do
     "$binary" "$mode" "$profile" "$origin"
 done
+"$binary" onboarding "$profile" "$origin"
 "$binary" disconnect "$profile"
 "$binary" auth "$profile" "$origin"
 if [[ "${1:-}" == "--production-login-page" ]]; then "$binary" production "$profile"; fi

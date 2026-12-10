@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 @main
 struct SessionUXSmoke {
     @MainActor static func main() async {
-        guard CommandLine.arguments.count == 4, ["bundle", "background", "quit", "warning", "restart-warning", "menu", "relaunch", "visual"].contains(CommandLine.arguments[3]) else {
-            print("Usage: session-ux APP_BUNDLE ISOLATED_HOME bundle|background|quit|warning|restart-warning|menu|relaunch|visual")
+        guard CommandLine.arguments.count == 4, ["bundle", "background", "quit", "warning", "restart-warning", "menu", "relaunch", "visual", "onboarding"].contains(CommandLine.arguments[3]) else {
+            print("Usage: session-ux APP_BUNDLE ISOLATED_HOME bundle|background|quit|warning|restart-warning|menu|relaunch|visual|onboarding")
             exit(2)
         }
         do { try await run() }
@@ -30,21 +30,21 @@ struct SessionUXSmoke {
               identifier.hasPrefix("vn.clockoutguard.probe."),
               NSRunningApplication.runningApplications(withBundleIdentifier: identifier).isEmpty
         else { throw Failure("Use a signed probe that is not already running") }
-        if ["background", "visual"].contains(mode) { try validateBundle(bundle) }
+        if ["background", "visual", "onboarding"].contains(mode) { try validateBundle(bundle) }
         let config = NSWorkspace.OpenConfiguration()
-        config.activates = mode == "visual"
+        config.activates = mode == "visual" || mode == "onboarding"
         config.createsNewApplicationInstance = true
         config.environment = ["CFFIXED_USER_HOME": home]
-        if !["background", "relaunch", "visual"].contains(mode) { config.arguments = ["--termination-probe", "--headless-probe"] }
+        if !["background", "relaunch", "visual", "onboarding"].contains(mode) { config.arguments = ["--termination-probe", "--headless-probe"] }
         if mode == "warning" { config.arguments.append("--simulate-session-warning") }
         if mode == "restart-warning" { config.arguments.append("--simulate-session-restart") }
         let directory = URL(fileURLWithPath: home, isDirectory: true)
-        let report = directory.appendingPathComponent(mode == "visual" ? "visual-ux.json" : "menu-ux.json")
+        let report = directory.appendingPathComponent(["visual", "onboarding"].contains(mode) ? "visual-ux.json" : "menu-ux.json")
         try? FileManager.default.removeItem(at: report)
         if mode == "menu" { config.arguments += ["--menu-ux-probe", report.path] }
-        if mode == "visual" {
-            config.arguments += ["--visual-ux-probe", home]
-        }
+        if mode == "background" { config.arguments = ["--background"] }
+        if ["visual", "onboarding"].contains(mode) { config.arguments += ["--visual-ux-probe", home] }
+        if mode == "onboarding" { config.arguments.append("--onboarding-ux-probe") }
         var app = try await NSWorkspace.shared.openApplication(at: bundle, configuration: config)
         defer { if !app.isTerminated { app.forceTerminate() } }
         for _ in 0..<50 where !app.isFinishedLaunching && !app.isTerminated {
@@ -69,7 +69,7 @@ struct SessionUXSmoke {
             try await Task.sleep(for: .seconds(12))
         }
         if mode == "visual" { _ = app.activate(options: [.activateAllWindows]) }
-        if mode == "menu" || mode == "visual" {
+        if ["menu", "visual", "onboarding"].contains(mode) {
             for _ in 0..<70 where !FileManager.default.fileExists(atPath: report.path) && !app.isTerminated {
                 try await Task.sleep(for: .milliseconds(200))
             }
@@ -79,13 +79,13 @@ struct SessionUXSmoke {
             guard !checks.isEmpty, failed.isEmpty else { throw Failure("Failed menu checks: \(failed)") }
             try validateVector(bundle: bundle)
             print("\(mode): \(checks.filter(\.value).keys.sorted().joined(separator: ", "))")
-            if mode == "visual" {
-                let screenshot = directory.appendingPathComponent("reminder-preview.png")
+            if ["visual", "onboarding"].contains(mode) {
+                let screenshot = directory.appendingPathComponent(mode == "onboarding" ? "onboarding-welcome.png" : "reminder-preview.png")
                 guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: screenshot)),
                       bitmap.pixelsWide >= 300, bitmap.pixelsHigh >= 220 else {
-                    throw Failure("Reminder preview did not render")
+                    throw Failure("App window did not render")
                 }
-                print("Rendered reminder preview: \(screenshot.path)")
+                print("Rendered app window: \(screenshot.path)")
             }
         }
         if mode == "relaunch" {

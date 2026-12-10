@@ -4,24 +4,18 @@
 
 ClockOut Guard reads your authorized Base calendar, displays the last verified IN/OUT, and reminds you when checkout needs attention. Checkout itself is a manual action in Base.
 
-**0.1.0 (11), native-only release candidate** · **macOS 14+** · **Vietnamese and English**
+**0.1.0 (12), native-only release candidate** · **macOS 14+** · **Vietnamese and English**
 
-## Get started
+## Install on macOS
 
-1. Install Xcode 16+ or compatible Command Line Tools and Node.js 22.22.2+ with npm. Node builds the bundled parser.
-2. Build and verify a local bundle. The runtime uses WKWebView, and installation consists of the app bundle.
+A notarized installer is not published yet. When one is available:
 
-   ```sh
-   npm --prefix extension ci
-   CLOCKOUT_APP_BUNDLE="$PWD/build/reminder-rc/ClockOut Guard.app" ./scripts/build-app.sh
-   codesign --verify --strict "build/reminder-rc/ClockOut Guard.app"
-   ```
+1. Download `ClockOutGuard-<version>-macOS.dmg` from [GitHub Releases](https://github.com/Thanhson99/clockout-guard/releases).
+2. Open the disk image and drag **ClockOut Guard** to **Applications**.
+3. Open **ClockOut Guard**, choose **Base.vn**, and sign in on the Base.vn page.
+4. Choose your work hours, reminder settings and optional macOS permissions, then select **Finish**.
 
-3. Quit any older ClockOut Guard copy from its menu bar, then run `open "build/reminder-rc/ClockOut Guard.app"`. In the menu bar popover, choose **Connect Base.vn** and complete sign-in in the Base window.
-4. Review the shift under **Settings → Work Schedule** and configure notification permission and optional Launch at Login under **General**. See [Installation](docs/INSTALLATION.md).
-
-> [!IMPORTANT]
-> A fresh WebKit profile reaches the real Base sign-in page. Persistent authorized offscreen reads have passed fixtures. The native candidate still requires authenticated testing on real Base with Chrome fully closed before production acceptance.
+Open ClockOut Guard again from Finder or Spotlight to show the dashboard. A previously verified account keeps its work schedule and history if Base.vn asks you to sign in again. See [Installation and upgrades](docs/INSTALLATION.md).
 
 ## How it works
 
@@ -42,7 +36,19 @@ flowchart LR
 - The app supports custom schedules, overnight shifts, month-scoped and all-time History, a persistent nonmodal reminder panel, and Light/Dark appearance.
 - Shutdown Guard is best effort for recognized AppKit requests. The Apple-menu shutdown, restart and logout matrix remains open.
 
-## Testing
+## Developer documentation
+
+Install Xcode 16+ or compatible Command Line Tools, Node.js 22.22.2+ with npm, and Python 3 for the integration tests. Build a local app bundle:
+
+```sh
+npm --prefix extension ci
+./scripts/build-app.sh
+codesign --verify --strict "build/ClockOut Guard.app"
+```
+
+Use [the distribution guide](docs/INSTALLATION.md#distribution-builds) to create a local DMG or prepare a signed release draft.
+
+### Testing
 
 ```sh
 swift test --disable-xctest

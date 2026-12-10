@@ -1,0 +1,129 @@
+name: macOS release draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing v<version> tag at this main commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'Thanhson99/clockout-guard' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' app/ClockOutGuard/Resources/Info.plist)"
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$RELEASE_TAG" == "v$version" ]]
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm --prefix extension ci
+      - run: swift test --disable-xctest
+      - run: swift build --product clockout-native-host
+      - run: python3 tests/Integration/native_host.py "$(swift build --show-bin-path)/clockout-native-host"
+      - run: npm --prefix extension test
+      - run: npm --prefix extension run build
+      - run: tests/Integration/base_webkit.sh
+      - run: xcodebuild -project ClockOutGuard.xcodeproj -scheme ClockOutGuard -configuration Debug -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+
+  sign:
+    needs: verify
+    runs-on: macos-15
+    timeout-minutes: 90
+    environment: macos-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm --prefix extension ci
+      - name: Sign, notarize and verify Universal 2 DMG
+        env:
+          SIGNING_P12: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+          SIGNING_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_API_KEY: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          NOTARY_API_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_API_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [[ -z "$SIGNING_P12" || -z "$SIGNING_P12_PASSWORD" || -z "$NOTARY_API_KEY" ||
+                -z "$NOTARY_API_KEY_ID" || -z "$NOTARY_API_ISSUER" ]]; then
+            echo "::error::Release gate: Developer ID certificate or Apple notary credentials are missing."
+            exit 1
+          fi
+          umask 077
+          work="$(mktemp -d)"
+          keychain="$work/release.keychain-db"
+          trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf '%s' "$SIGNING_P12" | base64 -D > "$work/developer.p12"
+          printf '%s' "$NOTARY_API_KEY" | base64 -D > "$work/notary.p8"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$work/developer.p12" -k "$keychain" -P "$SIGNING_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          identity="$(security find-identity -v -p codesigning "$keychain" |
+            awk '/Developer ID Application:/ {count++; identity=$2} END {if (count==1) print identity}')"
+          if [[ -z "$identity" ]]; then
+            echo "::error::Release gate: exactly one valid Developer ID Application identity is required."
+            exit 1
+          fi
+          xcrun notarytool store-credentials clockout-ci --key "$work/notary.p8" \
+            --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER" --keychain "$keychain" >/dev/null
+          CLOCKOUT_SIGN_IDENTITY="$identity" CLOCKOUT_SIGN_KEYCHAIN="$keychain" CLOCKOUT_NOTARY_PROFILE=clockout-ci \
+            scripts/package-macos.sh release universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-macos-distribution
+          path: build/distribution/ClockOutGuard-*-macOS.dmg*
+          if-no-files-found: error
+
+  draft:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-macos-distribution
+          path: release
+      - name: Verify checksum and create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          images=(ClockOutGuard-*-macOS.dmg)
+          test "${#images[@]}" -eq 1
+          sha256sum -c "${images[0]}.sha256"
+          gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --verify-tag --target "$GITHUB_SHA" \
+            --draft --prerelease --title "ClockOut Guard $RELEASE_TAG" --generate-notes \
+            "${images[0]}" "${images[0]}.sha256"

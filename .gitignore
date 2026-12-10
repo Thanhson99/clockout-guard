@@ -44,3 +44,5 @@ allowed-origin
 /test-output/
 /NativeBase/
 /WebKit/
+*.p8
+ClockOutGuard-*.dmg.sha256

@@ -96,6 +96,8 @@ final class Model: ObservableObject {
     var onReminderPresentationChange: ((Bool) -> Void)?
     private var networkMonitor: NWPathMonitor?
     private var networkAvailable: Bool?
+    @Published private(set) var onboardingProgress: OnboardingProgress?
+    private static let onboardingKey = "onboarding-progress-v1"
     @Published private(set) var nativeStage = AttendanceSyncStage.idle
     @Published private(set) var nativeLoginOpen = false
     @Published private(set) var nativeDisconnecting = false
@@ -150,6 +152,7 @@ final class Model: ObservableObject {
         self.reminderPresentationProbe = reminderPresentationProbe
         self.defaults = defaults
         root = repository
+        onboardingProgress = defaults.string(forKey: Self.onboardingKey).flatMap(OnboardingProgress.init(rawValue:))
         let identifier = defaults.string(forKey: "native-base-profile").flatMap(UUID.init(uuidString:)) ?? UUID()
         nativeSession = BaseSessionManager(identifier: identifier)
         notifications = .current()
@@ -798,6 +801,7 @@ extension Model {
         defaults.removeObject(forKey: "native-base-verified-profile")
         defaults.removeObject(forKey: "native-base-reauthentication-required")
         defaults.removeObject(forKey: "native-base-login-attempted")
+        setOnboardingProgress(nil)
         nativeStage = .idle
         nativeLastAttempt = nil
         attemptedSlots = [:]
@@ -835,6 +839,28 @@ extension Model {
         if recovered { syncNativeInBackground(force: true) }
     }
 
+    var onboardingRoute: OnboardingRoute {
+        OnboardingRoute(progress: onboardingProgress, verifiedProfile: hasVerifiedNativeProfile,
+                        requiresSignIn: needsNativeReconnect)
+    }
+
+    func finishOnboarding(shift: ShiftOverride, weekdays: Set<Int>) -> Bool {
+        guard onboardingRoute == .setup, !weekdays.isEmpty, weekdays.allSatisfy((1...7).contains),
+              (0..<1440).contains(shift.start), (0..<1440).contains(shift.end),
+              shift.overnight ? shift.end <= shift.start : shift.end > shift.start else { return false }
+        var schedule = preferences.schedule
+        schedule.shift = shift
+        schedule.weekdays = weekdays
+        preferences.schedule = schedule
+        setOnboardingProgress(.completed)
+        return true
+    }
+
+    private func setOnboardingProgress(_ progress: OnboardingProgress?) {
+        defaults.set(progress?.rawValue, forKey: Self.onboardingKey)
+        onboardingProgress = progress
+    }
+
     var needsNativeReconnect: Bool { defaults.bool(forKey: "native-base-reauthentication-required") }
 
     var canDisconnectNative: Bool {
@@ -864,7 +890,7 @@ extension Model {
         startNativeSync()
     }
 
-    private func startNativeSync(_ visibleProvider: BaseWebViewProvider? = nil) {
+    func startNativeSync(_ visibleProvider: BaseWebViewProvider? = nil) {
         guard nativeIntegrationAvailable, !nativeDisconnecting, !resetting, !schedulingStopped, !nativeSync.state.inProgress,
               let nativeWorker else { return }
         nativeLastAttempt = Date()
@@ -879,6 +905,7 @@ extension Model {
             self.storageFailed = false
             self.loading = false
             // Opt into startup reads only once authenticated attendance has actually been saved.
+            if let progress = onboardingRoute.progressAfterVerifiedSave { setOnboardingProgress(progress) }
             defaults.set(nativeSession.identifier.uuidString, forKey: "native-base-verified-profile")
             defaults.removeObject(forKey: "native-base-reauthentication-required")
         }
