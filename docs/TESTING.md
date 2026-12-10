@@ -281,3 +281,18 @@ The preview disables attendance actions. Its only dismissal control is **Close p
 The main actions use one row at the preferred 720 pt width when all labels fit. On smaller viewports or with larger accessibility text, the layout uses two columns or one column based on the measured labels. The preview keeps **Close preview** in its own row. The visual probe also checks that hiding the panel keeps the next slot, incomplete attendance keeps the active reminder, a five-minute snooze reopens on schedule, and a confirmed skip suppresses only the current reminder without recording attendance.
 
 Preference migration uses the explicit current style when present. An older saved off choice stays notification-only, an older on choice stays persistent, and a missing pair uses the current persistent default. The policy suite covers decoding, saving and rescheduling with a custom snooze interval.
+
+## Onboarding and disk-image validation
+
+The loopback suite covers a fresh profile, an invalid calendar, a validated save, interrupted setup, saved work hours after reopen, and expiry without deleting attendance. The signed AppKit probe can exercise the Welcome window and reopen without contacting Base.vn:
+
+```sh
+probe_home="$(mktemp -d)"
+build/session-ux "$CLOCKOUT_PROBE_DIR/ClockOut Guard probe lsui.app" "$probe_home" onboarding
+```
+
+Run `scripts/package-macos.sh internal universal` to validate both executable slices, the disk image and its checksum with no signing credentials. The local smoke opens a copy from the disk image with a separate bundle identifier and user home.
+
+The internal build 12 image verified both `arm64` and `x86_64` slices. On Intel macOS 26.3, the isolated installation copy opened the Welcome window, reused it on reopen and kept the accessory activation policy. One Welcome screenshot was captured. Apple Silicon execution, actual login launch, a Developer ID upgrade and production Base.vn sign-in remain unverified.
+
+For distribution acceptance, install the notarized image in a disposable macOS account. Test Finder and Spotlight reopen, restart and login launch, and replacement of an earlier installed bundle on both architectures. Confirm notification permissions, the WebKit profile, reminders, settings and History. Check authenticated Base.vn only after the account owner signs in. Keep production acceptance separate from the loopback and internal image results.

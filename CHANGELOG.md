@@ -2,9 +2,12 @@
 
 ## [Unreleased]
 
-All milestones below are in the development branch. The source bundle identifies as 0.1.0 (11).
+All milestones below are in the development branch. The source bundle identifies as 0.1.0 (12).
 
 ### Added
+
+- First-run provider selection and work schedule setup using the native Base.vn sign-in session.
+- Drag-to-Applications DMG packaging and a manual, signed and notarized release draft workflow.
 
 - Independent check-in and checkout reminders, repeating nonmodal panel, action-time snooze and shift-scoped manual acknowledgment.
 - Month/year and all-time History with imported and Native sources and checkout reconciliation.

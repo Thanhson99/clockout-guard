@@ -207,19 +207,7 @@ struct SettingsView: View {
         String(format: "%02d:%02d", minute / 60, minute % 60)
     }
 
-    private func minutePicker(_ title: String, selection: Binding<Int>) -> some View {
-        let calendar = Calendar(identifier: .gregorian)
-        let baseline = Date(timeIntervalSinceReferenceDate: 0)
-        return DatePicker(title, selection: Binding(
-            get: { baseline.addingTimeInterval(Double(selection.wrappedValue) * 60) },
-            set: { date in
-                let time = date.timeIntervalSinceReferenceDate
-                selection.wrappedValue = Int((time.truncatingRemainder(dividingBy: 86_400) + 86_400)
-                    .truncatingRemainder(dividingBy: 86_400)) / 60
-            }), displayedComponents: .hourAndMinute)
-            .environment(\.calendar, calendar)
-            .environment(\.timeZone, .gmt)
-    }
+
 
     private func reminderTime(_ kind: AttendanceReminderKind) -> some View {
         let input = kind == .checkIn ? $model.preferences.reminders.checkInMinute : $model.preferences.reminders.checkOutMinute
@@ -341,6 +329,191 @@ struct SettingsView: View {
                         Text(id.uuidString).monospaced().font(.caption).textSelection(.enabled)
                     }
                 }
+            }
+        }
+    }
+}
+
+private func minutePicker(_ title: String, selection: Binding<Int>) -> some View {
+    let calendar = Calendar(identifier: .gregorian)
+    let baseline = Date(timeIntervalSinceReferenceDate: 0)
+    return DatePicker(title, selection: Binding(
+        get: { baseline.addingTimeInterval(Double(selection.wrappedValue) * 60) },
+        set: { date in
+            let time = date.timeIntervalSinceReferenceDate
+            selection.wrappedValue = Int((time.truncatingRemainder(dividingBy: 86_400) + 86_400)
+                .truncatingRemainder(dividingBy: 86_400)) / 60
+        }), displayedComponents: .hourAndMinute)
+        .environment(\.calendar, calendar)
+        .environment(\.timeZone, .gmt)
+}
+
+private struct OnboardingService {
+    let provider: ProviderID
+    let name: String
+    let vietnameseSummary: String
+    let englishSummary: String
+
+    static let supported = [
+        OnboardingService(provider: .baseVN, name: "Base.vn",
+                          vietnameseSummary: "Đồng bộ giờ vào, giờ ra và lịch sử chấm công.",
+                          englishSummary: "Sync check-in, checkout, and attendance history.")
+    ]
+}
+
+struct OnboardingView: View {
+    @ObservedObject var model: Model
+    let finished: () -> Void
+    @State private var selection: ProviderID?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if model.onboardingRoute == .setup {
+                    OnboardingSchedule(model: model, finished: finished)
+                } else {
+                    welcome
+                }
+            }
+            .frame(maxWidth: 490, alignment: .leading)
+            .padding(28)
+            .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .environment(\.locale, Locale(identifier: model.preferences.language == .vi ? "vi_VN" : "en_US"))
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Label(model.t("Chào mừng đến ClockOut Guard", "Welcome to ClockOut Guard"), systemImage: "clock")
+                .font(.largeTitle.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("onboarding-welcome")
+            Text(model.t("Chọn dịch vụ chấm công bạn muốn kết nối.", "Choose your attendance service."))
+                .font(.title3).foregroundStyle(.secondary)
+
+            ForEach(OnboardingService.supported, id: \.provider) { service in
+                Button {
+                    selection = service.provider
+                } label: {
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: selection == service.provider ? "largecircle.fill.circle" : "circle")
+                            .foregroundStyle(Color.accentColor)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(service.name).font(.headline)
+                            Text(model.t(service.vietnameseSummary, service.englishSummary)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 12)
+                        Text(model.t("Đang hỗ trợ", "Supported")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == service.provider ? .isSelected : [])
+                .accessibilityIdentifier("onboarding-provider")
+            }
+
+            Text(model.t("Bạn sẽ đăng nhập trực tiếp trên trang Base.vn.", "You’ll sign in directly on the Base.vn website."))
+                .font(.callout).foregroundStyle(.secondary)
+            if model.refreshPending {
+                ProgressView(model.t("Đang xác minh và lưu lịch chấm công…", "Verifying and saving attendance…"))
+            } else if let notice = model.nativeStageNotice {
+                Text(notice).font(.callout)
+            }
+            if !model.nativeIntegrationAvailable {
+                Text(model.t("Kho dữ liệu cục bộ chưa khả dụng.", "Local attendance storage is unavailable."))
+            }
+            HStack {
+                Spacer()
+                if model.nativeLoginOpen {
+                    Button(model.t("Hủy đăng nhập", "Cancel sign-in"), action: model.cancelNativeRefresh)
+                }
+                Button(model.nativeLoginOpen ? model.t("Mở cửa sổ đăng nhập", "Show sign-in")
+                       : model.t("Tiếp tục", "Continue")) {
+                    model.connectNativeBase()
+                }
+                .accessibilityIdentifier("onboarding-continue")
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(selection == nil || !model.nativeIntegrationAvailable)
+            }
+        }
+    }
+}
+
+private struct OnboardingSchedule: View {
+    @ObservedObject var model: Model
+    let finished: () -> Void
+    @State private var shift: ShiftOverride
+    @State private var weekdays: Set<Int>
+
+    init(model: Model, finished: @escaping () -> Void) {
+        self.model = model
+        self.finished = finished
+        _shift = State(initialValue: model.preferences.schedule.shift)
+        _weekdays = State(initialValue: model.preferences.schedule.weekdays)
+    }
+
+    private var valid: Bool {
+        !weekdays.isEmpty && (shift.overnight ? shift.end <= shift.start : shift.end > shift.start)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label(model.t("Đã kết nối Base.vn", "Base.vn connected"), systemImage: "checkmark.circle.fill")
+                .font(.largeTitle.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("onboarding-schedule")
+            Text(model.t("Chọn lịch làm việc và cách nhận lời nhắc.", "Choose your work hours and how you receive reminders."))
+                .foregroundStyle(.secondary)
+            minutePicker(model.t("Giờ bắt đầu", "Shift starts"), selection: $shift.start)
+            minutePicker(model.t("Giờ kết thúc", "Shift ends"), selection: $shift.end)
+            Toggle(model.t("Ca qua đêm", "Overnight shift"), isOn: $shift.overnight)
+            HStack {
+                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
+                    let labels = model.preferences.language == .vi ? ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
+                        : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                    Toggle(labels[day - 1], isOn: Binding(get: { weekdays.contains(day) }, set: { enabled in
+                        if enabled { weekdays.insert(day) } else { weekdays.remove(day) }
+                    }))
+                    .toggleStyle(.button)
+                }
+            }
+            let repeatMinutes = model.preferences.reminders.repeatMinutes ?? 5
+            let snooze = model.preferences.reminders.interval
+            Text(model.t("Lặp mỗi \(repeatMinutes) phút khi bật chế độ nhắc lặp. Hoãn \(snooze) phút.",
+                         "Repeats every \(repeatMinutes) min in repeating mode. Snooze for \(snooze) min."))
+                .font(.callout).foregroundStyle(.secondary)
+            Divider()
+            HStack {
+                Text(model.t("Thông báo", "Notifications"))
+                Spacer()
+                switch model.notificationStatus {
+                case .authorized, .provisional: Text(model.t("Đã bật", "Enabled")).foregroundStyle(.secondary)
+                case .denied:
+                    Button(model.t("Mở cài đặt thông báo", "Open notification settings"), action: model.openNotificationSettings)
+                default:
+                    Button(model.t("Cấp quyền", "Allow notifications")) { Task { await model.requestNotifications() } }
+                }
+            }
+            Toggle(model.t("Mở khi đăng nhập macOS", "Launch at login"),
+                   isOn: Binding(get: { model.loginRegistration.registered }, set: model.setLogin))
+            if model.loginFailed || model.loginStatus == .requiresApproval {
+                Button(model.t("Kiểm tra mục đăng nhập macOS", "Review macOS Login Items")) {
+                    SMAppService.openSystemSettingsLoginItems()
+                }
+            }
+            HStack {
+                Spacer()
+                Button(model.t("Hoàn tất", "Finish")) {
+                    if model.finishOnboarding(shift: shift, weekdays: weekdays) { finished() }
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!valid)
             }
         }
     }

@@ -40,6 +40,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
     private let sessionLog = Logger(subsystem: "vn.clockoutguard", category: "SessionEnd")
     private let probeLog = Logger(subsystem: "vn.clockoutguard", category: "TerminationProbe")
     private var item: NSStatusItem?
+    private var onboarding: NSWindow?
     private var settings: NSWindow?
     private var history: NSWindow?
     private var reminderPanel: NSPanel?
@@ -60,6 +61,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         image?.isTemplate = true
         return image
     }()
+    private var onboardingProbe: Bool {
+        visualProbe != nil && CommandLine.arguments.contains("--onboarding-ux-probe")
+    }
+
     private var headlessProbe: Bool {
         model.terminationProbe && CommandLine.arguments.contains("--headless-probe")
     }
@@ -108,7 +113,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
             }
             return
         }
-        if CommandLine.arguments.contains("--dashboard") { showPopover() }
+        if CommandLine.arguments.contains("--dashboard") {
+            showPopover()
+        } else if (visualProbe == nil || onboardingProbe) && !Self.backgroundLaunch {
+            showLaunchDestination()
+        }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             workspace.addObserver(self, selector: #selector(workspaceChanged(_:)), name: name, object: nil)
@@ -126,16 +135,53 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
             await model.reload()
             model.startNativeLifecycle()
         }
-        if let visualProbe { Task { await probeVisuals(in: visualProbe) } }
+        if let visualProbe {
+            Task {
+                if onboardingProbe { await probeOnboarding(in: visualProbe) }
+                else { await probeVisuals(in: visualProbe) }
+            }
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { systemChanged() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    private static var backgroundLaunch: Bool {
+        if CommandLine.arguments.contains("--background") { return true }
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        guard event?.eventID == kAEOpenApplication,
+              let reason = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue else { return false }
+        return reason == keyAELaunchedAsLogInItem || reason == keyAELaunchedAsServiceItem
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { showPopover() }
-        return true
+        if model.terminationProbe {
+            if !flag { showPopover() }
+        } else {
+            showLaunchDestination()
+        }
+        return false
+    }
+
+    private func showLaunchDestination() {
+        if model.nativeLoginOpen {
+            model.connectNativeBase()
+        } else if model.onboardingRoute == .dashboard {
+            onboarding?.orderOut(nil)
+            showPopover()
+        } else {
+            showOnboarding()
+        }
+    }
+
+    private func showOnboarding() {
+        onboarding = present(onboarding, title: "ClockOut Guard", size: NSSize(width: 570, height: 550),
+                             view: OnboardingView(model: model, finished: { [weak self] in
+            self?.onboarding?.close()
+            self?.showPopover()
+        }))
+        onboarding?.minSize = NSSize(width: 420, height: 440)
     }
 
     @objc private func workspaceChanged(_ notification: Notification) {
@@ -360,6 +406,24 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         return window
     }
 
+    private func probeOnboarding(in directory: URL) async {
+        try? await Task.sleep(for: .milliseconds(300))
+        guard let window = onboarding else { return }
+        let firstLaunch = window.isVisible && model.onboardingRoute == .welcome
+        window.close()
+        _ = applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+        try? await Task.sleep(for: .milliseconds(150))
+        let reopened = window === onboarding && window.isVisible
+        let checks = ["firstRunWelcome": firstLaunch, "reopenReusesWelcome": reopened,
+                      "keyboardEligible": window.canBecomeKey,
+                      "menuBarOnly": NSApp.activationPolicy() == .accessory,
+                      "isolatedNoConnection": !model.nativeLoginOpen && !model.refreshPending,
+                      "rendered": captureWindow(window, named: "onboarding-welcome", in: directory)]
+        if let report = try? JSONEncoder().encode(checks) {
+            try? report.write(to: directory.appendingPathComponent("visual-ux.json"), options: .atomic)
+        }
+    }
+
     private func probeVisuals(in directory: URL) async {
         // The probe runs in a disposable profile and exercises all scenarios in the same window.
         await model.reload()
@@ -379,7 +443,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         try? await Task.sleep(for: .milliseconds(150))
         let sameWindow = preview === reminderPreviewPanel && preview.isVisible
             && preview.screen?.visibleFrame.contains(preview.frame) == true
-        let screenshot = captureReminderPreview(preview, in: directory)
+        let screenshot = captureWindow(preview, named: "reminder-preview", in: directory)
         let closedWithButton = preview.contentView.map(pressPreviewClose) == true && !preview.isVisible
         let isolated = model.preferences == settingsBefore && model.persistentReminderID == reminderBefore
             && !model.refreshPending && !model.nativeLoginOpen
@@ -453,7 +517,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         return view.subviews.contains(where: pressPreviewClose)
     }
 
-    private func captureReminderPreview(_ panel: NSPanel, in directory: URL) -> Bool {
+    private func captureWindow(_ panel: NSWindow, named name: String, in directory: URL) -> Bool {
         guard let view = panel.contentView, view.bounds.width > 0, view.bounds.height > 0 else { return false }
         view.layoutSubtreeIfNeeded()
         view.displayIfNeeded()
@@ -461,7 +525,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUse
         view.cacheDisplay(in: view.bounds, to: bitmap)
         guard let png = bitmap.representation(using: .png, properties: [:]) else { return false }
         do {
-            try png.write(to: directory.appendingPathComponent("reminder-preview.png"))
+            try png.write(to: directory.appendingPathComponent(name + ".png"))
             return true
         } catch { return false }
     }

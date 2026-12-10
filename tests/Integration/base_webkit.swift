@@ -46,6 +46,10 @@ struct BaseWebKitProbe {
                 throw Failure(reason: "Fixture probe requires a loopback URL")
             }
             let path = arguments[1]
+            if path == "onboarding" {
+                try await verifyOnboarding(session, origin: origin)
+                return
+            }
             if path == "login" || path.hasPrefix("auth-") {
                 try await verifyInteractiveLogin(session, origin: origin,
                                                  mode: path == "login" ? "" : String(path.dropFirst(5)))
@@ -76,6 +80,54 @@ struct BaseWebKitProbe {
                 else { throw Failure(reason: "Unexpected attendance contract") }
             }
         }
+    }
+
+    @MainActor
+    static func verifyOnboarding(_ session: BaseSessionManager, origin: URL) async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let domain = "vn.clockoutguard.probe.onboarding." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: domain)!
+        defaults.set(session.identifier.uuidString, forKey: "native-base-profile")
+        defer {
+            defaults.removePersistentDomain(forName: domain)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let repository = JSONAttendanceRepository(directory: directory)
+        let model = Model(repository: repository, defaults: defaults)
+        defer { model.stopScheduling() }
+        await model.reload()
+        func verify(_ path: String) async throws {
+            model.startNativeSync(BaseWebViewProvider(session: session, page: origin.appendingPathComponent(path)))
+            for _ in 0..<160 where model.refreshPending { try await Task.sleep(for: .milliseconds(100)) }
+            guard !model.refreshPending else { throw Failure(reason: "Onboarding fixture did not finish") }
+        }
+        guard model.onboardingRoute == .welcome,
+              !model.finishOnboarding(shift: Schedule().shift, weekdays: Schedule().weekdays)
+        else { throw Failure(reason: "Fresh onboarding skipped verification") }
+        try await verify("invalid")
+        guard model.nativeStage == .unsupportedDOM, model.onboardingRoute == .welcome, model.lastSync == nil
+        else { throw Failure(reason: "Invalid calendar advanced onboarding") }
+        try await verify("me")
+        let saved = try JSONAttendanceRepository(
+            directory: directory.appendingPathComponent("NativeBase/" + session.identifier.uuidString)).load()
+        guard model.nativeStage == .success, model.onboardingRoute == .setup, !saved.records.isEmpty
+        else { throw Failure(reason: "Verified save did not advance onboarding") }
+        let reopened = Model(repository: repository, defaults: defaults)
+        defer { reopened.stopScheduling() }
+        guard reopened.onboardingRoute == .setup else { throw Failure(reason: "Interrupted setup did not resume") }
+        let custom = ShiftOverride(start: 545, end: 1070, overnight: false)
+        guard model.finishOnboarding(shift: custom, weekdays: [2, 3, 4, 5])
+        else { throw Failure(reason: "Valid setup could not finish") }
+        let updated = Model(repository: repository, defaults: defaults)
+        defer { updated.stopScheduling() }
+        await updated.reload()
+        guard updated.onboardingRoute == .dashboard, updated.preferences.schedule.shift == custom, updated.lastSync != nil
+        else { throw Failure(reason: "Reopen lost saved attendance or settings") }
+        try await verify("auth")
+        guard model.nativeStage == .authenticationRequired, model.onboardingRoute == .dashboard,
+              model.needsNativeReconnect, model.lastSync != nil
+        else { throw Failure(reason: "Expired connection lost onboarding or cached attendance") }
+        print("Onboarding waits for a verified save, resumes setup, and preserves settings and attendance after expiry")
     }
 
     @MainActor

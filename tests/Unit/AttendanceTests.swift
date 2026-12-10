@@ -751,3 +751,23 @@ struct ReminderPanelCopyTests {
                            freshnessMinutes: schedule.freshnessMinutes, now: now, issue: issue)
     }
 }
+
+struct OnboardingRoutingTests {
+    @Test(arguments: [
+        (nil as OnboardingProgress?, false, false, OnboardingRoute.welcome),
+        (nil, true, false, .dashboard),
+        (nil, false, true, .dashboard),
+        (.setupPending, true, false, .setup),
+        (.setupPending, false, true, .dashboard),
+        (.completed, true, false, .dashboard),
+        (.completed, false, false, .welcome)
+    ])
+    func launchesIntoTheCorrectDestination(
+        scenario: (OnboardingProgress?, Bool, Bool, OnboardingRoute)
+    ) {
+        let (progress, verified, expired, expected) = scenario
+        let route = OnboardingRoute(progress: progress, verifiedProfile: verified, requiresSignIn: expired)
+        #expect(route == expected)
+        #expect(route.progressAfterVerifiedSave == (expected == .welcome ? .setupPending : nil))
+    }
+}
