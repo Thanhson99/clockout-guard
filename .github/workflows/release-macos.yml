@@ -97,7 +97,7 @@ jobs:
             --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER" --keychain "$keychain" >/dev/null
           CLOCKOUT_SIGN_IDENTITY="$identity" CLOCKOUT_SIGN_KEYCHAIN="$keychain" CLOCKOUT_NOTARY_PROFILE=clockout-ci \
             scripts/package-macos.sh release universal
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-macos-distribution
           path: build/distribution/ClockOutGuard-*-macOS.dmg*
